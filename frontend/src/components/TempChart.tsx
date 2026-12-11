@@ -1,17 +1,17 @@
-import { useState, useEffect } from "react"
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ReferenceLine,
-  ResponsiveContainer
+import { useState, useEffect } from "react";
+import{
+    AreaChart,
+    Area,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
+    ReferenceLine,
+    ResponsiveContainer
 } from 'recharts'
-import { fetchHourlyData } from "../lib/weatherAPI"
-import type { HourlyPoint } from "../lib/weatherAPI"
-import type { Measurement } from "../types"
+import { fetchHourlyData } from "../lib/weatherAPI";
+import type { HourlyPoint } from "../lib/weatherAPI";
+import type { Measurement } from "../types";
 
 interface Props {
   stationId: string
@@ -20,16 +20,16 @@ interface Props {
 
 const FROST = 32
 
-const metricConfig: Record<Measurement, { key: keyof HourlyPoint; unit: string; label: string }> = {
+const metricConfig: Record<Measurement, {key: keyof HourlyPoint; unit:string;label:string}>={
   Temperature: { key: 'temperature', unit: '°F', label: 'Temperature' },
   'Dew Point': { key: 'dewPoint', unit: '°F', label: 'Dew Point' },
   'Wind Speed': { key: 'windSpeed', unit: 'mph', label: 'Wind Speed' },
   Precipitation: { key: 'precipitation', unit: 'in', label: 'Precipitation' },
 }
 
-function formatTime(iso: string) {
-  const date = new Date(iso)
-  return date.toLocaleTimeString([], { hour: 'numeric' })
+function formatTime(iso:string){
+    const date = new Date(iso)
+    return date.toLocaleDateString([], {hour:'numeric'})
 }
 
 export function TempChart({ stationId, measurement }: Props) {
@@ -77,8 +77,7 @@ export function TempChart({ stationId, measurement }: Props) {
           <CartesianGrid strokeDasharray="3 5" stroke="#e5e4e7" vertical={false} />
           <XAxis dataKey="time" tick={{ fontSize: 11 }} interval="preserveStartEnd" minTickGap={30} />
           <YAxis tick={{ fontSize: 11 }} width={40} tickFormatter={(v) => `${v}`} />
-          <Tooltip formatter={(v) => [`${v}${config.unit}`, config.label]} />
-          {measurement === 'Temperature' && (
+            <Tooltip formatter={(v) => [`${v}${config.unit}`, config.label]} />          {measurement === 'Temperature' && (
             <ReferenceLine
               y={FROST}
               stroke="#3b9cd9"
