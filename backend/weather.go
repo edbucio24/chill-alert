@@ -58,10 +58,10 @@ func codeToCondition(code int) string {
 		return "Cloudy"
 	case code == 45 || code == 48:
 		return "Foggy"
-	case code >= 51 && code <= 82:
-		return "Rainy"
-	case code >= 71 && code <= 86:
+	case (code >= 71 && code <= 77) || (code >= 85 && code <= 86):
 		return "Snowy"
+	case (code >= 51 && code <= 67) || (code >= 80 && code <= 82):
+		return "Rainy"
 	case code >= 95:
 		return "Stormy"
 	default:
