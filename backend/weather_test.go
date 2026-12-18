@@ -22,7 +22,10 @@ func TestCodeToCondition(t *testing.T) {
 		{code: 51, want: "Rainy"},
 		{code: 65, want: "Rainy"},
 		{code: 82, want: "Rainy"},
+		{code: 71, want: "Snowy"},
+		{code: 85, want: "Snowy"},
 		{code: 95, want: "Stormy"},
+		{code: 999, want: "Stormy"},
 		{code: -1, want: "Cloudy"},
 	}
 
