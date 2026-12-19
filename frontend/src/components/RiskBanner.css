@@ -46,3 +46,9 @@
   font-weight: 600;
   margin-top: 6px;
 }
+
+.risk-banner-night {
+  font-size: 13px;
+  color: var(--text-h);
+  margin-top: 6px;
+}

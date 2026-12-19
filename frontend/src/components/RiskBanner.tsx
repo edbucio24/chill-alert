@@ -98,6 +98,12 @@ export function RiskBanner({ data, error }: Props) {
         {data.forecastRisk && (
           <ForecastWarning {...data.forecastRisk} isCrop={data.cropLabel !== ''} />
         )}
+        {data.nightRisk && (
+          <div className="risk-banner-night">
+            Clear and calm {data.nightRisk.when}: low spots could get colder than forecast.
+            {data.nightRisk.dryAir && ' Dry air could make it cool faster.'}
+          </div>
+        )}
       </div>
       <div className="risk-banner-stats">
         <div>

@@ -35,7 +35,13 @@ export interface ForecastRisk {
   coldest: FrostDay
 }
 
+export interface NightRisk {
+  when: string
+  dryAir: boolean
+}
+
 export interface LiveWeather {
+  nightRisk: NightRisk | null
   cropLabel: string
   forecastRisk: ForecastRisk | null
   stationId: string

@@ -12,8 +12,12 @@ var httpClient = &http.Client{
 	Timeout: 10 * time.Second,
 }
 
-// hourlyTemps holds hourly forecast temperatures. Times are local, like "2026-12-19T19:00".
+// hourlyTemps holds the hourly forecast. Times are local, like "2026-12-19T19:00".
 type hourlyTemps struct {
+	DewPoint2m    []*float64 `json:"dew_point_2m"`
+	WindSpeed10m  []*float64 `json:"wind_speed_10m"`
+	CloudCover    []*float64 `json:"cloud_cover"`
+	IsDay         []*float64 `json:"is_day"` // 1 in daylight, 0 at night
 	Time          []string   `json:"time"`
 	Temperature2m []*float64 `json:"temperature_2m"`
 }
@@ -59,6 +63,7 @@ type ForecastRisk struct {
 }
 
 type WeatherResponse struct {
+	NightRisk    *NightRisk    `json:"nightRisk"`
 	CropLabel    string        `json:"cropLabel"`
 	ForecastRisk *ForecastRisk `json:"forecastRisk"`
 	StationID    string        `json:"stationId"`
@@ -172,7 +177,7 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 // fetchForecast gets a station's forecast and checks that it is complete.
 func fetchForecast(station *Station) (*openMeteoResponse, error) {
 	var raw openMeteoResponse
-	if err := getOpenMeteo(station, "current=temperature_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&hourly=temperature_2m&forecast_days=4", &raw); err != nil {
+	if err := getOpenMeteo(station, "current=temperature_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&hourly=temperature_2m,dew_point_2m,wind_speed_10m,cloud_cover,is_day&forecast_days=4", &raw); err != nil {
 		return nil, err
 	}
 
@@ -221,6 +226,7 @@ func buildWeather(station *Station, raw *openMeteoResponse, limits Limits) *Weat
 	}
 
 	return &WeatherResponse{
+		NightRisk:    raw.Hourly.nightRisk(raw.Current.Time, limits.Warning),
 		ForecastRisk: forecastRisk(upcoming, limits),
 		CropLabel:    limits.Label,
 		StationID:    station.ID,
