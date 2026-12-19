@@ -121,13 +121,16 @@ func TestForecastRisk(t *testing.T) {
 	}
 
 	got := forecastRisk([]ForecastDay{{Day: "Sat", Low: 31}, {Day: "Sun", Low: 18}, {Day: "Mon", Low: 29}})
-	want := ForecastRisk{Day: "Sun", Low: 18, RiskLevel: "critical"}
+	want := ForecastRisk{
+		First:   FrostDay{Day: "Sat", Low: 31, RiskLevel: "warning"},
+		Coldest: FrostDay{Day: "Sun", Low: 18, RiskLevel: "critical"},
+	}
 	if got == nil || *got != want {
 		t.Errorf("forecastRisk() = %+v, want %+v", got, want)
 	}
 
 	got = forecastRisk([]ForecastDay{{Day: "Sat", Low: 32}})
-	if got == nil || got.RiskLevel != "warning" {
+	if got == nil || got.First.RiskLevel != "warning" || got.First != got.Coldest {
 		t.Errorf("a low of exactly 32 should be a warning, got %+v", got)
 	}
 }

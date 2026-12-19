@@ -33,11 +33,18 @@ type ForecastDay struct {
 	High      float64 `json:"high"`
 }
 
-// ForecastRisk is the coldest upcoming day that reaches the frost threshold.
-type ForecastRisk struct {
+// FrostDay is a forecast day whose low reaches the frost threshold.
+type FrostDay struct {
 	Day       string  `json:"day"`
 	Low       float64 `json:"low"`
 	RiskLevel string  `json:"riskLevel"`
+}
+
+// ForecastRisk holds the first and the coldest upcoming frost days.
+// They are the same day when only one is expected, or when the first is the coldest.
+type ForecastRisk struct {
+	First   FrostDay `json:"first"`
+	Coldest FrostDay `json:"coldest"`
 }
 
 type WeatherResponse struct {
@@ -92,16 +99,19 @@ func riskLevel(currentTemp float64) string {
 
 // forecastRisk returns nil when no forecast low reaches the frost threshold.
 func forecastRisk(forecast []ForecastDay) *ForecastRisk {
-	var coldest *ForecastRisk
+	var risk *ForecastRisk
 	for _, day := range forecast {
 		if day.Low > frostThresholdF {
 			continue
 		}
-		if coldest == nil || day.Low < coldest.Low {
-			coldest = &ForecastRisk{Day: day.Day, Low: day.Low, RiskLevel: riskLevel(day.Low)}
+		frost := FrostDay{Day: day.Day, Low: day.Low, RiskLevel: riskLevel(day.Low)}
+		if risk == nil {
+			risk = &ForecastRisk{First: frost, Coldest: frost}
+		} else if frost.Low < risk.Coldest.Low {
+			risk.Coldest = frost
 		}
 	}
-	return coldest
+	return risk
 }
 
 // getOpenMeteo requests a forecast for the station and decodes the JSON into out.

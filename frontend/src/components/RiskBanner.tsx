@@ -1,5 +1,5 @@
 import { AlertTriangle, AlertCircle, XCircle, CheckCircle } from 'lucide-react'
-import type { LiveWeather } from '../lib/weatherAPI'
+import type { ForecastRisk, LiveWeather } from '../lib/weatherAPI'
 import './RiskBanner.css'
 
 interface Props {
@@ -38,6 +38,28 @@ const riskConfig: Record<LiveWeather['riskLevel'], { label: string; color: strin
   },
 }
 
+function ForecastWarning({ first, coldest }: ForecastRisk) {
+  const label = (level: string) => (level === 'critical' ? 'Critical freeze' : 'Frost')
+  const single = first.day === coldest.day
+
+  return (
+    <div className="risk-banner-forecast">
+      <div style={{ color: riskConfig[first.riskLevel].color }}>
+        {label(first.riskLevel)} {single ? 'expected' : 'starts'} {first.day}: low of{' '}
+        {Math.round(first.low)}°F
+      </div>
+      {!single && (
+        <div style={{ color: riskConfig[coldest.riskLevel].color }}>
+          {coldest.riskLevel === first.riskLevel
+            ? 'Coldest'
+            : `${label(coldest.riskLevel)} expected`}{' '}
+          {coldest.day}: low of {Math.round(coldest.low)}°F
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function RiskBanner({ data, error }: Props) {
   if (error) {
     return (
@@ -50,7 +72,6 @@ export function RiskBanner({ data, error }: Props) {
 
   const cfg = riskConfig[data.riskLevel]
   const Icon = cfg.Icon
-  const upcoming = data.forecastRisk
 
   return (
     <div className="risk-banner" style={{ background: cfg.bg, borderColor: `${cfg.color}33` }}>
@@ -60,15 +81,7 @@ export function RiskBanner({ data, error }: Props) {
           {cfg.label}
         </div>
         <div className="risk-banner-message">{cfg.message}</div>
-        {upcoming && (
-          <div
-            className="risk-banner-forecast"
-            style={{ color: riskConfig[upcoming.riskLevel].color }}
-          >
-            {upcoming.riskLevel === 'critical' ? 'Critical freeze' : 'Frost'} expected{' '}
-            {upcoming.day}: low of {Math.round(upcoming.low)}°F
-          </div>
-        )}
+        {data.forecastRisk && <ForecastWarning {...data.forecastRisk} />}
       </div>
       <div className="risk-banner-stats">
         <div>

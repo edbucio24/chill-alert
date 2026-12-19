@@ -15,10 +15,15 @@ export interface ForecastDay {
   high: number
 }
 
-export interface ForecastRisk {
+export interface FrostDay {
   day: string
   low: number
   riskLevel: 'warning' | 'critical'
+}
+
+export interface ForecastRisk {
+  first: FrostDay
+  coldest: FrostDay
 }
 
 export interface LiveWeather {
