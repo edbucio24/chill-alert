@@ -1,6 +1,11 @@
-module chill-akert/backend
+module chill-alert/backend
 
 go 1.27.0
+
+require (
+	github.com/gin-gonic/gin v1.12.0
+	modernc.org/sqlite v1.58.0
+)
 
 require (
 	github.com/bytedance/gopkg v0.1.4 // indirect
@@ -10,7 +15,6 @@ require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.15 // indirect
 	github.com/gin-contrib/sse v1.1.1 // indirect
-	github.com/gin-gonic/gin v1.12.0 // indirect
 	github.com/go-playground/locales v0.14.1 // indirect
 	github.com/go-playground/universal-translator v0.18.1 // indirect
 	github.com/go-playground/validator/v10 v10.30.3 // indirect
@@ -40,5 +44,4 @@ require (
 	modernc.org/libc v1.75.6 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	modernc.org/sqlite v1.58.0 // indirect
 )
