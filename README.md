@@ -1,144 +1,95 @@
 # Chill Alert
 
-A full-stack frost-risk monitoring dashboard for agricultural weather stations across Washington State. Chill Alert tracks live conditions, visualizes temperature trends, and flags when a station crosses into frost-risk territory.
+A full-stack frost-warning dashboard for Washington State growers. It shows current conditions, when frost is expected, and whether it will be cold enough to damage a specific crop at its current growth stage.
 
-<img width="1167" height="893" alt="Screenshot 2026-09-03 at 12 12 37 PM" src="https://github.com/user-attachments/assets/d0059bf9-f397-475b-b479-b50aa4691bd0" />
+**Built with:** Go, Gin, SQLite, React, TypeScript, Vite, Recharts, GitHub Actions
 
 
 ## Features
 
-- **Live weather dashboard** — current temperature, condition, precipitation, wind, and a 3-day forecast for each station
-- **Frost risk detection** — automatically classifies each station's current conditions as None / Watch / Warning / Critical based on distance from a configurable frost threshold
-- **Interactive temperature chart** — 24 hours past + 24 hours forecast, with a visual "frost line" marking the danger threshold; switch between Temperature, Dew Point, Wind Speed, and Precipitation views
-- **Historical logging** — a background job polls every station every 5 minutes and stores readings in a local SQLite database, building a real historical record over time (not just live snapshots)
-- **Multi-station support** — covers five real Washington agricultural regions: Pullman, Prosser, Wenatchee, Mount Vernon, and Walla Walla
+- **Current frost risk** for five stations: Pullman, Prosser, Wenatchee, Mount Vernon and Walla Walla
+- **Forecast warnings** with the day and hour frost is expected to start, plus the coldest day ahead
+- **Crop thresholds** for apples, sweet cherries, pears and wheat by growth stage, based on university extension data
+- **Clear, calm night notes** for conditions when low spots can get colder than the forecast
+- **Interactive chart** of temperature, dew point, wind and precipitation, past and forecast
+- **Background logging** of every station to SQLite every 5 minutes
 
 ## Architecture
-```
-┌──────────────────┐         ┌───────────────────┐         ┌────────────────┐
-│                  │         │                    │         │                │
-│  React Frontend  │  HTTP   │   Go / Gin Backend │  HTTP   │  Open-Meteo    │
-│  (Vite + TS)     │ ──────> │                    │ ──────> │  Weather API   │
-│                  │ <────── │                    │ <────── │                │
-│                  │  JSON   │                    │  JSON   │                │
-└──────────────────┘         └─────────┬──────────┘         └────────────────┘
-                                        │
-                                        │ background poller
-                                        │ writes every 5 min
-                                        ▼
-                              ┌───────────────────┐
-                              │   SQLite Database  │
-                              │   (readings log)   │
-                              └───────────────────┘
-```
 
+~~~
+React + TypeScript  -->  Go + Gin API  -->  Open-Meteo API
+                              |
+                              +-- 2-minute cache per station
+                              +-- background poller --> SQLite
+~~~
 
-The frontend never talks to Open-Meteo directly — every live data request goes through the Go backend, which fetches from Open-Meteo, computes frost risk, and returns a clean response. A background goroutine independently polls all stations every 5 minutes and logs readings to SQLite, building a historical dataset over time.
+The frontend only talks to the Go API. The backend fetches the forecast, checks it, works out the risk for the selected crop, and returns one response for the page to display.
 
-### Tech Stack
+## Engineering notes
 
-**Frontend**
-- React 19 + TypeScript
-- Vite
-- Recharts (data visualization)
-- Lucide React (icons)
+- **Missing data never looks like a freeze.** Go decodes a missing number as 0, so a gap in the weather data would have read as 0°F and shown a false "Critical Freeze". Temperatures are now checked for missing values, and incomplete responses return an error.
+- **Switching crops doesn't cost extra API calls.** The forecast is cached per station, and crop risk is calculated from the cached copy.
+- **One bad station doesn't stop the rest.** The poller handles each station's errors separately, skips a cycle if the last one is still running, and can be cancelled.
+- **Failures are visible.** If the forecast can't be loaded, the banner says so instead of disappearing.
 
-**Backend**
-- Go
-- Gin (HTTP routing)
-- SQLite via `modernc.org/sqlite` (pure Go, no CGO required)
+## Getting started
 
-**External API**
-- [Open-Meteo](https://open-meteo.com/) — free, no API key required, used for current/hourly/forecast weather data
+You need [Go](https://go.dev/) 1.27+ and [Node.js](https://nodejs.org/) 22.13+. No API key is required.
 
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/ping` | Health check |
-| GET | `/api/stations` | List all monitored stations |
-| GET | `/api/stations/:id/weather` | Current conditions, frost risk, and 3-day forecast for a station |
-| GET | `/api/stations/:id/hourly` | Hourly temperature/dew point/wind/precipitation, past 24h + next 24h |
-| GET | `/api/stations/:id/history?hours=24` | Logged historical readings from the local database |
-
-## Getting Started
-
-### Prerequisites
-- [Node.js](https://nodejs.org/) 18+
-- [Go](https://go.dev/) 1.22+
-
-### 1. Clone the repo
-```bash
+~~~bash
 git clone https://github.com/edbucio24/chill-alert.git
-cd chill-alert
-```
-
-### 2. Start the backend
-```bash
-cd backend
+cd chill-alert/backend
 go run .
-```
-This starts the Go server on `http://localhost:8080`, initializes the SQLite database (`chillalert.db`), and starts the background poller. Keep this terminal running.
+~~~
 
-### 3. Start the frontend
-In a **new terminal tab**:
-```bash
-cd frontend
+In a second terminal:
+
+~~~bash
+cd chill-alert/frontend
 npm install
 npm run dev
-```
-This starts the Vite dev server, usually at `http://localhost:5173`. Requests to `/api/*` are automatically proxied to the Go backend (see `vite.config.ts`).
+~~~
 
-### 4. Open the app
-Visit `http://localhost:5173` in your browser. Pick a station and measurement from the dropdowns to see live data.
+Open http://localhost:5173. The dev server forwards `/api` requests to the backend on port 8080.
 
-> Both the frontend and backend need to be running simultaneously during local development.
+## Tests
 
-## Project Structure
+~~~bash
+cd backend && go test ./...
+cd frontend && npm run lint && npm run build
+~~~
 
-```
-chill-alert/
-├── frontend/                    # React + TypeScript + Vite app
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── WeatherCard.tsx      # Current conditions + 3-day forecast card
-│   │   │   ├── WeatherCard.css
-│   │   │   ├── TempChart.tsx        # Hourly trend chart with frost line
-│   │   │   └── RiskBanner.tsx       # Frost risk status banner
-│   │   ├── lib/
-│   │   │   └── weatherAPI.ts        # API client — calls the Go backend
-│   │   ├── App.tsx                  # Main app layout, station/measurement state
-│   │   ├── main.tsx                 # React entry point
-│   │   ├── types.ts                 # Shared TypeScript types
-│   │   └── index.css                # Global styles
-│   ├── index.html
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── vite.config.ts               # Includes /api proxy to backend
-│
-├── backend/                     # Go + Gin API server
-│   ├── main.go                      # Server setup, routes
-│   ├── stations.go                  # Station definitions, lookup helper
-│   ├── weather.go                   # Open-Meteo integration, risk logic
-│   ├── db.go                        # SQLite setup, reading storage/queries
-│   ├── poller.go                    # Background job that logs readings
-│   ├── cache.go                     # Short-lived cache for weather responses
-│   ├── dateutil.go                  # Date parsing helper
-│   ├── go.mod
-│   └── chillalert.db                # SQLite database (created on first run)
-│
-└── README.md
-```
+GitHub Actions runs all of these on every push and pull request to `main`. The Go tests cover risk levels, crop data, frost timing, caching, polling and incomplete weather data.
 
-## How Frost Risk Is Calculated
+## API
 
-Each station has a frost threshold (default: 32°F). The backend classifies current conditions as:
+| Endpoint | Returns |
+|---|---|
+| `GET /api/ping` | Health check |
+| `GET /api/stations` | All stations |
+| `GET /api/crops` | Crops and growth stages |
+| `GET /api/stations/:id/weather` | Conditions, risk and forecast. Optional: `?crop=apples&stage=full-bloom` |
+| `GET /api/stations/:id/hourly` | Hourly chart data |
+| `GET /api/stations/:id/history?hours=24` | Logged readings |
 
-| Level | Condition |
-|-------|-----------|
-| **None** | Current temp is more than 4°F above threshold |
-| **Watch** | Current temp is within 4°F above threshold |
-| **Warning** | Current temp is at or below threshold |
-| **Critical** | Current temp is 4°F or more below threshold |
+## How risk is calculated
 
+| Level | General frost | Tree fruit | Wheat |
+|---|---|---|---|
+| Watch | Within 4°F above Warning | Within 4°F above Warning | Within 4°F above the injury temperature |
+| Warning | 32°F or below | 10% bud kill temperature | Injury temperature, slight to moderate yield loss |
+| Critical | 28°F or below | 90% bud kill temperature | Injury temperature, when yield loss can be severe |
 
+**Sources**
+
+- Tree fruit: [Michigan State University Extension](https://www.canr.msu.edu/uploads/396/36740/TreeFruitCriticalTemperatures.pdf), compiled from Washington State University bulletins
+- Wheat: [Virginia Cooperative Extension SPES-840](https://www.pubs.ext.vt.edu/SPES/spes-840-spring-freeze-in-virginia-wheat.html)
+- Weather: [Open-Meteo](https://open-meteo.com/)
+
+**Limits:** the crop numbers cover spring growth, not winter dormancy. Forecasts are estimates for an area, not a field. Use this as a guide alongside your own thermometer and local advice.
+
+## Possible next steps
+
+- Email or text alerts
+- A chart of the logged history
+- An overview of all stations at once
