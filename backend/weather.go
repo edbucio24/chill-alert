@@ -13,10 +13,10 @@ var httpClient = &http.Client{
 
 type openMeteoResponse struct {
 	Current struct {
-		Temperature2m float64 `json:"temperature_2m"`
-		Precipitation float64 `json:"precipitation"`
-		WindSpeed10m  float64 `json:"wind_speed_10m"`
-		WeatherCode   int     `json:"weather_code"`
+		Temperature2m *float64 `json:"temperature_2m"`
+		Precipitation float64  `json:"precipitation"`
+		WindSpeed10m  float64  `json:"wind_speed_10m"`
+		WeatherCode   int      `json:"weather_code"`
 	} `json:"current"`
 	Daily struct {
 		Time             []string  `json:"time"`
@@ -103,7 +103,18 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 		return nil, err
 	}
 
-	currentTemp := raw.Current.Temperature2m
+	if raw.Current.Temperature2m == nil {
+		return nil, fmt.Errorf("open-meteo response is missing the current temperature")
+	}
+	currentTemp := *raw.Current.Temperature2m
+
+	days := len(raw.Daily.Time)
+	if days == 0 ||
+		len(raw.Daily.Temperature2mMin) != days ||
+		len(raw.Daily.Temperature2mMax) != days ||
+		len(raw.Daily.WeatherCode) != days {
+		return nil, fmt.Errorf("open-meteo response has incomplete daily data")
+	}
 
 	dayNames := map[string]string{}
 	weekdayNames := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
@@ -162,7 +173,7 @@ type HourlyPoint struct {
 
 func fetchHourlyForStation(station *Station) ([]HourlyPoint, error) {
 	url := fmt.Sprintf(
-		"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&hourly=temperature_2m,dew_point_2m,wind_speed_10m,precipitation&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&past_days=1&forecast_days=1",
+		"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&hourly=temperature_2m,dew_point_2m,wind_speed_10m,precipitation&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&past_hours=24&forecast_hours=24",
 		station.Latitude, station.Longitude,
 	)
 
@@ -181,7 +192,15 @@ func fetchHourlyForStation(station *Station) ([]HourlyPoint, error) {
 		return nil, err
 	}
 
-	points := make([]HourlyPoint, len(raw.Hourly.Time))
+	hours := len(raw.Hourly.Time)
+	if len(raw.Hourly.Temperature2m) != hours ||
+		len(raw.Hourly.DewPoint2m) != hours ||
+		len(raw.Hourly.WindSpeed10m) != hours ||
+		len(raw.Hourly.Precipitation) != hours {
+		return nil, fmt.Errorf("open-meteo response has incomplete hourly data")
+	}
+
+	points := make([]HourlyPoint, hours)
 	for i, t := range raw.Hourly.Time {
 		points[i] = HourlyPoint{
 			Time:          t,

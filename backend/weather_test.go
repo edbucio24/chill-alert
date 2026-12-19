@@ -61,7 +61,8 @@ func TestRiskLevel(t *testing.T) {
 func TestFetchWeatherForStation(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		payload := openMeteoResponse{}
-		payload.Current.Temperature2m = 30.0
+		temp := 30.0
+		payload.Current.Temperature2m = &temp
 		payload.Current.Precipitation = 0.05
 		payload.Current.WindSpeed10m = 8.5
 		payload.Current.WeatherCode = 0
