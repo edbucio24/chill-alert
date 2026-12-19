@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -10,6 +11,14 @@ import (
 )
 
 const weatherCacheTTL = 2 * time.Minute
+
+// envOr reads a setting from the environment, or returns a default if it isn't set.
+func envOr(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
+}
 
 // withStation looks up the :id in the URL and returns a 404 if it doesn't exist.
 func withStation(handler func(*gin.Context, *Station)) gin.HandlerFunc {
@@ -31,6 +40,9 @@ func main() {
 	getHourly := cached(weatherCacheTTL, fetchHourlyForStation)
 
 	router := gin.Default()
+	if err := router.SetTrustedProxies(nil); err != nil {
+		log.Fatalf("failed to set trusted proxies: %v", err)
+	}
 
 	router.GET("/api/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "pong"})
@@ -82,7 +94,13 @@ func main() {
 		c.JSON(http.StatusOK, readings)
 	}))
 
-	if err := router.Run(":8080"); err != nil {
+	// In production the Go server also serves the built React page.
+	// In development STATIC_DIR is not set and Vite serves it instead.
+	if dir := os.Getenv("STATIC_DIR"); dir != "" {
+		router.NoRoute(gin.WrapH(http.FileServer(http.Dir(dir))))
+	}
+
+	if err := router.Run(":" + envOr("PORT", "8080")); err != nil {
 		log.Fatalf("server stopped: %v", err)
 	}
 }

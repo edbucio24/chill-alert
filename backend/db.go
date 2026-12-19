@@ -12,7 +12,8 @@ var db *sql.DB
 
 func initDB() {
 	var err error
-	db, err = sql.Open("sqlite", "chillalert.db")
+	path := envOr("DB_PATH", "chillalert.db")
+	db, err = sql.Open("sqlite", path)
 	if err != nil {
 		log.Fatalf("failed to open database: %v", err)
 	}
@@ -36,7 +37,7 @@ func initDB() {
 		log.Fatalf("failed to create schema: %v", err)
 	}
 
-	log.Println("Database initialized: chillalert.db")
+	log.Printf("Database initialized: %s", path)
 }
 
 func insertReading(w *WeatherResponse) error {

@@ -104,6 +104,10 @@ function Dashboard({ stations, crops }: { stations: Station[]; crops: Crop[] }) 
         <WeatherCard stationName={station.name} data={weather.data} error={weather.error} />
         <TempChart stationId={station.id} measurement={measurement} threshold={weather.data?.threshold} cropLabel={weather.data?.cropLabel} />
       </div>
+
+      <footer className="app-footer">
+        Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)
+      </footer>
     </div>
   )
 }
