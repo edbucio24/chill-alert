@@ -106,7 +106,16 @@ function Dashboard({ stations, crops }: { stations: Station[]; crops: Crop[] }) 
       </div>
 
       <footer className="app-footer">
-        Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)
+        {weather.data && weather.data.source !== 'Open-Meteo' ? (
+          <>
+            Open-Meteo is unavailable, so this is the hourly forecast from the{' '}
+            <a href="https://www.weather.gov/">National Weather Service</a>.
+          </>
+        ) : (
+          <>
+            Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)
+          </>
+        )}
       </footer>
     </div>
   )

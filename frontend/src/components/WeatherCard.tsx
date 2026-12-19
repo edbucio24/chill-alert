@@ -31,7 +31,7 @@ export function WeatherCard({ stationName, data, error }: Props) {
           <span>{stationName}</span>
           <ChevronDown size={16} />
         </div>
-        <span className="weather-card-badge">Live</span>
+        <span className="weather-card-badge">{data.source === 'Open-Meteo' ? 'Live' : 'Forecast'}</span>
       </div>
 
       <div className="weather-card-main">
@@ -47,7 +47,7 @@ export function WeatherCard({ stationName, data, error }: Props) {
         <div className="stat-item">
           <Droplet size={16} />
           <div>
-            <div className="stat-value">{data.precip.toFixed(2)} in</div>
+            <div className="stat-value">{data.precip === null ? '—' : `${data.precip.toFixed(2)} in`}</div>
             <div className="stat-label">Precip</div>
           </div>
         </div>

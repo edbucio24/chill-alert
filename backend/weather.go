@@ -23,6 +23,7 @@ type hourlyTemps struct {
 }
 
 type openMeteoResponse struct {
+	Source  string      `json:"-"`
 	Hourly  hourlyTemps `json:"hourly"`
 	Current struct {
 		Time          string   `json:"time"`
@@ -63,13 +64,14 @@ type ForecastRisk struct {
 }
 
 type WeatherResponse struct {
+	Source       string        `json:"source"`
 	NightRisk    *NightRisk    `json:"nightRisk"`
 	CropLabel    string        `json:"cropLabel"`
 	ForecastRisk *ForecastRisk `json:"forecastRisk"`
 	StationID    string        `json:"stationId"`
 	CurrentTemp  float64       `json:"currentTemp"`
 	Condition    string        `json:"condition"`
-	Precip       float64       `json:"precip"`
+	Precip       *float64      `json:"precip"`
 	Wind         float64       `json:"wind"`
 	TodayLow     float64       `json:"todayLow"`
 	TodayHigh    float64       `json:"todayHigh"`
@@ -196,6 +198,7 @@ func fetchForecast(station *Station) (*openMeteoResponse, error) {
 		len(raw.Daily.WeatherCode) != days {
 		return nil, fmt.Errorf("open-meteo response has incomplete daily data")
 	}
+	raw.Source = sourceOpenMeteo
 	return &raw, nil
 }
 
@@ -230,14 +233,20 @@ func buildWeather(station *Station, raw *openMeteoResponse, limits Limits) *Weat
 		upcoming = append([]ForecastDay{today}, forecast...)
 	}
 
+	precip := &raw.Current.Precipitation
+	if raw.Source == sourceNWS {
+		precip = nil // not available from the backup
+	}
+
 	return &WeatherResponse{
+		Source:       raw.Source,
 		NightRisk:    raw.Hourly.nightRisk(raw.Current.Time, limits.Warning),
 		ForecastRisk: forecastRisk(upcoming, limits),
 		CropLabel:    limits.Label,
 		StationID:    station.ID,
 		CurrentTemp:  currentTemp,
 		Condition:    codeToCondition(raw.Current.WeatherCode),
-		Precip:       raw.Current.Precipitation,
+		Precip:       precip,
 		Wind:         raw.Current.WindSpeed10m,
 		TodayLow:     raw.Daily.Temperature2mMin[0],
 		TodayHigh:    raw.Daily.Temperature2mMax[0],
@@ -258,11 +267,11 @@ type openMeteoHourlyResponse struct {
 }
 
 type HourlyPoint struct {
-	Time          string  `json:"time"`
-	Temperature   float64 `json:"temperature"`
-	DewPoint      float64 `json:"dewPoint"`
-	WindSpeed     float64 `json:"windSpeed"`
-	Precipitation float64 `json:"precipitation"`
+	Time          string   `json:"time"`
+	Temperature   float64  `json:"temperature"`
+	DewPoint      *float64 `json:"dewPoint"`
+	WindSpeed     float64  `json:"windSpeed"`
+	Precipitation *float64 `json:"precipitation"`
 }
 
 func fetchHourlyForStation(station *Station) ([]HourlyPoint, error) {
@@ -284,9 +293,9 @@ func fetchHourlyForStation(station *Station) ([]HourlyPoint, error) {
 		points[i] = HourlyPoint{
 			Time:          t,
 			Temperature:   raw.Hourly.Temperature2m[i],
-			DewPoint:      raw.Hourly.DewPoint2m[i],
+			DewPoint:      &raw.Hourly.DewPoint2m[i],
 			WindSpeed:     raw.Hourly.WindSpeed10m[i],
-			Precipitation: raw.Hourly.Precipitation[i],
+			Precipitation: &raw.Hourly.Precipitation[i],
 		}
 	}
 

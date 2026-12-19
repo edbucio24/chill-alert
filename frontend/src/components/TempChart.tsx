@@ -40,14 +40,19 @@ export function TempChart({ stationId, measurement, threshold, cropLabel }: Prop
   if (!hourly) return <div className="chart-panel">Loading chart…</div>
 
   const config = metricConfig[measurement]
-  const data = hourly.map((h) => ({
-    time: formatTime(h.time),
-    value: Math.round((h[config.key] as number) * 10) / 10,
-  }))
+  const data = hourly.map((h) => {
+    const value = h[config.key] as number | null
+    return { time: formatTime(h.time), value: value === null ? null : Math.round(value * 10) / 10 }
+  })
+  // The backup weather source has no past hours and no precipitation amounts.
+  const hasPast = hourly.length > 48
+  if (data.every((d) => d.value === null)) {
+    return <div className="chart-panel">{config.label} isn't available from the backup weather source.</div>
+  }
 
   return (
     <div className="chart-panel">
-      <h3 className="chart-title">{config.label} — last 24h / next 48h</h3>
+      <h3 className="chart-title">{config.label} — {hasPast && 'last 24h / '}next 48h</h3>
       <ResponsiveContainer width="100%" height={280}>
         <AreaChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: -10 }}>
           <defs>

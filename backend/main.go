@@ -36,8 +36,8 @@ func main() {
 	initDB()
 	startPoller()
 
-	getForecast := cached(weatherCacheTTL, fetchForecast)
-	getHourly := cached(weatherCacheTTL, fetchHourlyForStation)
+	getForecast := cached(weatherCacheTTL, withBackup(fetchForecast, fetchNWSForecast))
+	getHourly := cached(weatherCacheTTL, withBackup(fetchHourlyForStation, fetchNWSHourly))
 
 	router := gin.Default()
 	if err := router.SetTrustedProxies(nil); err != nil {

@@ -41,13 +41,14 @@ export interface NightRisk {
 }
 
 export interface LiveWeather {
+  source: string
   nightRisk: NightRisk | null
   cropLabel: string
   forecastRisk: ForecastRisk | null
   stationId: string
   currentTemp: number
   condition: string
-  precip: number
+  precip: number | null
   wind: number
   todayLow: number
   todayHigh: number
@@ -72,9 +73,9 @@ export async function fetchLiveWeather(
 export interface HourlyPoint {
   time: string
   temperature: number
-  dewPoint: number
+  dewPoint: number | null
   windSpeed: number
-  precipitation: number
+  precipitation: number | null
 }
 
 export async function fetchHourlyData(stationId: string): Promise<HourlyPoint[]> {
