@@ -160,7 +160,12 @@ func getOpenMeteo(station *Station, params string, out any) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("open-meteo returned status %d", resp.StatusCode)
+		// Open-Meteo explains errors in a "reason" field, such as which limit was hit.
+		var problem struct {
+			Reason string `json:"reason"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&problem)
+		return fmt.Errorf("open-meteo returned status %d: %s", resp.StatusCode, problem.Reason)
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
 }
