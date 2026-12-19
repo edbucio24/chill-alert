@@ -5,7 +5,14 @@ export interface ForecastDay {
   high: number
 }
 
+export interface ForecastRisk {
+  day: string
+  low: number
+  riskLevel: 'warning' | 'critical'
+}
+
 export interface LiveWeather {
+  forecastRisk: ForecastRisk | null
   stationId: string
   currentTemp: number
   condition: string

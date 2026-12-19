@@ -40,3 +40,9 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+.risk-banner-forecast {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 6px;
+}

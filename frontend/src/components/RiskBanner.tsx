@@ -50,6 +50,7 @@ export function RiskBanner({ data, error }: Props) {
 
   const cfg = riskConfig[data.riskLevel]
   const Icon = cfg.Icon
+  const upcoming = data.forecastRisk
 
   return (
     <div className="risk-banner" style={{ background: cfg.bg, borderColor: `${cfg.color}33` }}>
@@ -59,6 +60,15 @@ export function RiskBanner({ data, error }: Props) {
           {cfg.label}
         </div>
         <div className="risk-banner-message">{cfg.message}</div>
+        {upcoming && (
+          <div
+            className="risk-banner-forecast"
+            style={{ color: riskConfig[upcoming.riskLevel].color }}
+          >
+            {upcoming.riskLevel === 'critical' ? 'Critical freeze' : 'Frost'} expected{' '}
+            {upcoming.day}: low of {Math.round(upcoming.low)}°F
+          </div>
+        )}
       </div>
       <div className="risk-banner-stats">
         <div>

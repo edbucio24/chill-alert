@@ -115,3 +115,19 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
+func TestForecastRisk(t *testing.T) {
+	if got := forecastRisk([]ForecastDay{{Day: "Sat", Low: 32.1}, {Day: "Sun", Low: 40}}); got != nil {
+		t.Errorf("expected nil when every low is above the threshold, got %+v", got)
+	}
+
+	got := forecastRisk([]ForecastDay{{Day: "Sat", Low: 31}, {Day: "Sun", Low: 18}, {Day: "Mon", Low: 29}})
+	want := ForecastRisk{Day: "Sun", Low: 18, RiskLevel: "critical"}
+	if got == nil || *got != want {
+		t.Errorf("forecastRisk() = %+v, want %+v", got, want)
+	}
+
+	got = forecastRisk([]ForecastDay{{Day: "Sat", Low: 32}})
+	if got == nil || got.RiskLevel != "warning" {
+		t.Errorf("a low of exactly 32 should be a warning, got %+v", got)
+	}
+}

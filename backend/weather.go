@@ -33,17 +33,25 @@ type ForecastDay struct {
 	High      float64 `json:"high"`
 }
 
+// ForecastRisk is the coldest upcoming day that reaches the frost threshold.
+type ForecastRisk struct {
+	Day       string  `json:"day"`
+	Low       float64 `json:"low"`
+	RiskLevel string  `json:"riskLevel"`
+}
+
 type WeatherResponse struct {
-	StationID   string        `json:"stationId"`
-	CurrentTemp float64       `json:"currentTemp"`
-	Condition   string        `json:"condition"`
-	Precip      float64       `json:"precip"`
-	Wind        float64       `json:"wind"`
-	TodayLow    float64       `json:"todayLow"`
-	TodayHigh   float64       `json:"todayHigh"`
-	RiskLevel   string        `json:"riskLevel"`
-	Threshold   float64       `json:"threshold"`
-	Forecast    []ForecastDay `json:"forecast"`
+	ForecastRisk *ForecastRisk `json:"forecastRisk"`
+	StationID    string        `json:"stationId"`
+	CurrentTemp  float64       `json:"currentTemp"`
+	Condition    string        `json:"condition"`
+	Precip       float64       `json:"precip"`
+	Wind         float64       `json:"wind"`
+	TodayLow     float64       `json:"todayLow"`
+	TodayHigh    float64       `json:"todayHigh"`
+	RiskLevel    string        `json:"riskLevel"`
+	Threshold    float64       `json:"threshold"`
+	Forecast     []ForecastDay `json:"forecast"`
 }
 
 const frostThresholdF = 32.0
@@ -80,6 +88,20 @@ func riskLevel(currentTemp float64) string {
 	default:
 		return "none"
 	}
+}
+
+// forecastRisk returns nil when no forecast low reaches the frost threshold.
+func forecastRisk(forecast []ForecastDay) *ForecastRisk {
+	var coldest *ForecastRisk
+	for _, day := range forecast {
+		if day.Low > frostThresholdF {
+			continue
+		}
+		if coldest == nil || day.Low < coldest.Low {
+			coldest = &ForecastRisk{Day: day.Day, Low: day.Low, RiskLevel: riskLevel(day.Low)}
+		}
+	}
+	return coldest
 }
 
 func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
@@ -140,16 +162,17 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 	}
 
 	return &WeatherResponse{
-		StationID:   station.ID,
-		CurrentTemp: currentTemp,
-		Condition:   codeToCondition(raw.Current.WeatherCode),
-		Precip:      raw.Current.Precipitation,
-		Wind:        raw.Current.WindSpeed10m,
-		TodayLow:    raw.Daily.Temperature2mMin[0],
-		TodayHigh:   raw.Daily.Temperature2mMax[0],
-		RiskLevel:   riskLevel(currentTemp),
-		Threshold:   frostThresholdF,
-		Forecast:    forecast,
+		ForecastRisk: forecastRisk(forecast),
+		StationID:    station.ID,
+		CurrentTemp:  currentTemp,
+		Condition:    codeToCondition(raw.Current.WeatherCode),
+		Precip:       raw.Current.Precipitation,
+		Wind:         raw.Current.WindSpeed10m,
+		TodayLow:     raw.Daily.Temperature2mMin[0],
+		TodayHigh:    raw.Daily.Temperature2mMax[0],
+		RiskLevel:    riskLevel(currentTemp),
+		Threshold:    frostThresholdF,
+		Forecast:     forecast,
 	}, nil
 }
 
