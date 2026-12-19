@@ -255,7 +255,7 @@ type HourlyPoint struct {
 
 func fetchHourlyForStation(station *Station) ([]HourlyPoint, error) {
 	var raw openMeteoHourlyResponse
-	if err := getOpenMeteo(station, "hourly=temperature_2m,dew_point_2m,wind_speed_10m,precipitation&past_hours=24&forecast_hours=24", &raw); err != nil {
+	if err := getOpenMeteo(station, "hourly=temperature_2m,dew_point_2m,wind_speed_10m,precipitation&past_hours=24&forecast_hours=48", &raw); err != nil {
 		return nil, err
 	}
 

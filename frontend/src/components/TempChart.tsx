@@ -46,7 +46,7 @@ export function TempChart({ stationId, measurement, threshold }: Props) {
 
   return (
     <div className="chart-panel">
-      <h3 className="chart-title">{config.label} — last 24h / next 24h</h3>
+      <h3 className="chart-title">{config.label} — last 24h / next 48h</h3>
       <ResponsiveContainer width="100%" height={280}>
         <AreaChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: -10 }}>
           <defs>
