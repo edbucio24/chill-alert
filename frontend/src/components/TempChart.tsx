@@ -12,6 +12,7 @@ import{
 import { fetchHourlyData } from "../lib/weatherAPI";
 import type { HourlyPoint } from "../lib/weatherAPI";
 import type { Measurement } from "../types";
+import "./TempChart.css";
 
 interface Props {
   stationId: string

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { AlertTriangle, AlertCircle, XCircle, CheckCircle } from 'lucide-react'
 import { fetchLiveWeather } from '../lib/weatherAPI'
 import type { LiveWeather } from '../lib/weatherAPI'
+import './RiskBanner.css'
 
 interface Props {
   stationId: string

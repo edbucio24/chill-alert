@@ -71,13 +71,16 @@ func getReadingHistory(stationID string, hours int) ([]Reading, error) {
 	}
 	defer rows.Close()
 
-	var readings []Reading
+	readings := []Reading{}
 	for rows.Next() {
 		var r Reading
 		if err := rows.Scan(&r.RecordedAt, &r.TempF, &r.Condition, &r.Precip, &r.Wind, &r.RiskLevel); err != nil {
 			return nil, err
 		}
 		readings = append(readings, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return readings, nil
 }
