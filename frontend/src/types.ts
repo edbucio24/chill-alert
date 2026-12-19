@@ -14,3 +14,17 @@ export const measurementOptions: { value: Measurement; label: string }[] = [
   { value: 'Wind Speed', label: 'Wind Speed' },
   { value: 'Precipitation', label: 'Precipitation' },
 ]
+
+export interface CropStage {
+  id: string
+  name: string
+  detail: string
+}
+
+export interface Crop {
+  id: string
+  name: string
+  defaultStage: string
+  note: string
+  stages: CropStage[]
+}

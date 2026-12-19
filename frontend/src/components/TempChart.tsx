@@ -18,6 +18,7 @@ interface Props {
   stationId: string
   measurement: Measurement
   threshold?: number
+  cropLabel?: string
 }
 
 const metricConfig: Record<Measurement, {key: keyof HourlyPoint; unit:string;label:string}>={
@@ -32,7 +33,7 @@ function formatTime(iso:string){
     return date.toLocaleDateString([], {hour:'numeric'})
 }
 
-export function TempChart({ stationId, measurement, threshold }: Props) {
+export function TempChart({ stationId, measurement, threshold, cropLabel }: Props) {
   const { data: hourly, error } = useStationData(stationId, fetchHourlyData)
 
   if (error) return <div className="chart-panel">Couldn't load chart data: {error}</div>
@@ -63,7 +64,7 @@ export function TempChart({ stationId, measurement, threshold }: Props) {
               y={threshold}
               stroke="#3b9cd9"
               strokeDasharray="4 4"
-              label={{ value: `Frost line ${threshold}°F`, fontSize: 11, fill: '#3b9cd9', position: 'insideTopRight' }}
+              label={{ value: `${cropLabel ? 'Damage' : 'Frost'} line ${threshold}°F`, fontSize: 11, fill: '#3b9cd9', position: 'insideTopRight' }}
             />
           )}
           <Area type="monotone" dataKey="value" stroke="#aa3bff" strokeWidth={2} fill="url(#chartFill)" dot={false} />

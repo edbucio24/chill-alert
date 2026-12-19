@@ -59,6 +59,7 @@ type ForecastRisk struct {
 }
 
 type WeatherResponse struct {
+	CropLabel    string        `json:"cropLabel"`
 	ForecastRisk *ForecastRisk `json:"forecastRisk"`
 	StationID    string        `json:"stationId"`
 	CurrentTemp  float64       `json:"currentTemp"`
@@ -71,8 +72,6 @@ type WeatherResponse struct {
 	Threshold    float64       `json:"threshold"`
 	Forecast     []ForecastDay `json:"forecast"`
 }
-
-const frostThresholdF = 32.0
 
 func codeToCondition(code int) string {
 	switch {
@@ -95,23 +94,10 @@ func codeToCondition(code int) string {
 	}
 }
 
-func riskLevel(currentTemp float64) string {
-	switch {
-	case currentTemp <= frostThresholdF-4:
-		return "critical"
-	case currentTemp <= frostThresholdF:
-		return "warning"
-	case currentTemp <= frostThresholdF+4:
-		return "watch"
-	default:
-		return "none"
-	}
-}
-
 // outlook returns the low for one date and the hour its frost begins, using only
 // hours later than after. frostStart is empty if there is no frost, or if it
 // carries on from the hour before.
-func (h hourlyTemps) outlook(date, after string) (low float64, frostStart string, ok bool) {
+func (h hourlyTemps) outlook(date, after string, threshold float64) (low float64, frostStart string, ok bool) {
 	wasFrost, found := false, false
 	for i, hour := range h.Time {
 		if i >= len(h.Temperature2m) || h.Temperature2m[i] == nil {
@@ -119,7 +105,7 @@ func (h hourlyTemps) outlook(date, after string) (low float64, frostStart string
 			continue
 		}
 		temp := *h.Temperature2m[i]
-		isFrost := temp <= frostThresholdF
+		isFrost := temp <= threshold
 
 		if strings.HasPrefix(hour, date) && hour > after {
 			if !ok || temp < low {
@@ -139,13 +125,13 @@ func (h hourlyTemps) outlook(date, after string) (low float64, frostStart string
 }
 
 // forecastRisk returns nil when no forecast low reaches the frost threshold.
-func forecastRisk(forecast []ForecastDay) *ForecastRisk {
+func forecastRisk(forecast []ForecastDay, limits Limits) *ForecastRisk {
 	var risk *ForecastRisk
 	for _, day := range forecast {
-		if day.Low > frostThresholdF {
+		if day.Low > limits.Warning {
 			continue
 		}
-		frost := FrostDay{StartsAt: day.FrostStart, Day: day.Day, Low: day.Low, RiskLevel: riskLevel(day.Low)}
+		frost := FrostDay{StartsAt: day.FrostStart, Day: day.Day, Low: day.Low, RiskLevel: limits.riskLevel(day.Low)}
 		if risk == nil {
 			risk = &ForecastRisk{First: frost, Coldest: frost}
 		} else if frost.Low < risk.Coldest.Low {
@@ -174,7 +160,17 @@ func getOpenMeteo(station *Station, params string, out any) error {
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
+// fetchWeatherForStation returns current weather using the general frost limits.
 func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
+	raw, err := fetchForecast(station)
+	if err != nil {
+		return nil, err
+	}
+	return buildWeather(station, raw, generalFrost), nil
+}
+
+// fetchForecast gets a station's forecast and checks that it is complete.
+func fetchForecast(station *Station) (*openMeteoResponse, error) {
 	var raw openMeteoResponse
 	if err := getOpenMeteo(station, "current=temperature_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&hourly=temperature_2m&forecast_days=4", &raw); err != nil {
 		return nil, err
@@ -183,8 +179,6 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 	if raw.Current.Temperature2m == nil {
 		return nil, fmt.Errorf("open-meteo response is missing the current temperature")
 	}
-	currentTemp := *raw.Current.Temperature2m
-
 	days := len(raw.Daily.Time)
 	if days == 0 ||
 		len(raw.Daily.Temperature2mMin) != days ||
@@ -192,6 +186,12 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 		len(raw.Daily.WeatherCode) != days {
 		return nil, fmt.Errorf("open-meteo response has incomplete daily data")
 	}
+	return &raw, nil
+}
+
+// buildWeather turns a checked forecast into a response for the given limits.
+func buildWeather(station *Station, raw *openMeteoResponse, limits Limits) *WeatherResponse {
+	currentTemp := *raw.Current.Temperature2m
 
 	weekdayNames := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
 
@@ -202,7 +202,7 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 		if t, err := parseISODate(dateStr); err == nil {
 			label = weekdayNames[int(t.Weekday())]
 		}
-		_, frostStart, _ := raw.Hourly.outlook(dateStr, "")
+		_, frostStart, _ := raw.Hourly.outlook(dateStr, "", limits.Warning)
 		forecast = append(forecast, ForecastDay{
 			FrostStart: frostStart,
 			Day:        label,
@@ -215,13 +215,14 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 	// Include the rest of today, so frost later tonight isn't missed.
 	// If it's already freezing, the current risk level covers it.
 	upcoming := forecast
-	if low, frostStart, ok := raw.Hourly.outlook(raw.Daily.Time[0], raw.Current.Time); ok && currentTemp > frostThresholdF {
+	if low, frostStart, ok := raw.Hourly.outlook(raw.Daily.Time[0], raw.Current.Time, limits.Warning); ok && currentTemp > limits.Warning {
 		today := ForecastDay{Day: "today", Low: low, FrostStart: frostStart}
 		upcoming = append([]ForecastDay{today}, forecast...)
 	}
 
 	return &WeatherResponse{
-		ForecastRisk: forecastRisk(upcoming),
+		ForecastRisk: forecastRisk(upcoming, limits),
+		CropLabel:    limits.Label,
 		StationID:    station.ID,
 		CurrentTemp:  currentTemp,
 		Condition:    codeToCondition(raw.Current.WeatherCode),
@@ -229,10 +230,10 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 		Wind:         raw.Current.WindSpeed10m,
 		TodayLow:     raw.Daily.Temperature2mMin[0],
 		TodayHigh:    raw.Daily.Temperature2mMax[0],
-		RiskLevel:    riskLevel(currentTemp),
-		Threshold:    frostThresholdF,
+		RiskLevel:    limits.riskLevel(currentTemp),
+		Threshold:    limits.Warning,
 		Forecast:     forecast,
-	}, nil
+	}
 }
 
 type openMeteoHourlyResponse struct {

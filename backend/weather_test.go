@@ -52,7 +52,7 @@ func TestRiskLevel(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		if got := riskLevel(tc.temp); got != tc.want {
+		if got := generalFrost.riskLevel(tc.temp); got != tc.want {
 			t.Errorf("riskLevel(%.1f) = %q, want %q", tc.temp, got, tc.want)
 		}
 	}
@@ -116,11 +116,11 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 func TestForecastRisk(t *testing.T) {
-	if got := forecastRisk([]ForecastDay{{Day: "Sat", Low: 32.1}, {Day: "Sun", Low: 40}}); got != nil {
+	if got := forecastRisk([]ForecastDay{{Day: "Sat", Low: 32.1}, {Day: "Sun", Low: 40}}, generalFrost); got != nil {
 		t.Errorf("expected nil when every low is above the threshold, got %+v", got)
 	}
 
-	got := forecastRisk([]ForecastDay{{Day: "Sat", Low: 31}, {Day: "Sun", Low: 18}, {Day: "Mon", Low: 29}})
+	got := forecastRisk([]ForecastDay{{Day: "Sat", Low: 31}, {Day: "Sun", Low: 18}, {Day: "Mon", Low: 29}}, generalFrost)
 	want := ForecastRisk{
 		First:   FrostDay{Day: "Sat", Low: 31, RiskLevel: "warning"},
 		Coldest: FrostDay{Day: "Sun", Low: 18, RiskLevel: "critical"},
@@ -129,7 +129,7 @@ func TestForecastRisk(t *testing.T) {
 		t.Errorf("forecastRisk() = %+v, want %+v", got, want)
 	}
 
-	got = forecastRisk([]ForecastDay{{Day: "Sat", Low: 32}})
+	got = forecastRisk([]ForecastDay{{Day: "Sat", Low: 32}}, generalFrost)
 	if got == nil || got.First.RiskLevel != "warning" || got.First != got.Coldest {
 		t.Errorf("a low of exactly 32 should be a warning, got %+v", got)
 	}
@@ -162,7 +162,7 @@ func TestHourlyOutlook(t *testing.T) {
 		{"no data for the date", "2026-12-25", "", 0, "", false},
 	}
 	for _, tc := range tests {
-		low, start, ok := h.outlook(tc.date, tc.after)
+		low, start, ok := h.outlook(tc.date, tc.after, 32)
 		if low != tc.low || start != tc.start || ok != tc.ok {
 			t.Errorf("%s: got %v, %q, %v", tc.name, low, start, ok)
 		}

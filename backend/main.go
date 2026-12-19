@@ -27,7 +27,7 @@ func main() {
 	initDB()
 	startPoller()
 
-	getWeather := cached(weatherCacheTTL, fetchWeatherForStation)
+	getForecast := cached(weatherCacheTTL, fetchForecast)
 	getHourly := cached(weatherCacheTTL, fetchHourlyForStation)
 
 	router := gin.Default()
@@ -40,13 +40,23 @@ func main() {
 		c.JSON(http.StatusOK, stations)
 	})
 
+	router.GET("/api/crops", func(c *gin.Context) {
+		c.JSON(http.StatusOK, crops)
+	})
+
 	router.GET("/api/stations/:id/weather", withStation(func(c *gin.Context, station *Station) {
-		weather, err := getWeather(station)
+		limits, ok := findLimits(c.Query("crop"), c.Query("stage"))
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "unknown crop or stage"})
+			return
+		}
+
+		forecast, err := getForecast(station)
 		if err != nil {
 			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, weather)
+		c.JSON(http.StatusOK, buildWeather(station, forecast, limits))
 	}))
 
 	router.GET("/api/stations/:id/hourly", withStation(func(c *gin.Context, station *Station) {

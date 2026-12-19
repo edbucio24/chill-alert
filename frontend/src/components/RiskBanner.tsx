@@ -38,23 +38,33 @@ const riskConfig: Record<LiveWeather['riskLevel'], { label: string; color: strin
   },
 }
 
-function ForecastWarning({ first, coldest }: ForecastRisk) {
+// Wording used when a crop is selected, since crop damage starts below freezing.
+const cropText: Record<LiveWeather['riskLevel'], { label: string; message: string }> = {
+  none: { label: 'No Risk', message: 'Temperature is well above the damage point.' },
+  watch: { label: 'Cold Watch', message: 'Temperature is close to the damage point. Monitor conditions.' },
+  warning: { label: 'Damage Warning', message: 'Cold enough for some damage. Take protective action.' },
+  critical: { label: 'Heavy Damage Risk', message: 'Cold enough for heavy damage.' },
+}
+
+function ForecastWarning({ first, coldest, isCrop }: ForecastRisk & { isCrop: boolean }) {
+  const starts = isCrop ? 'Damage risk' : 'Frost'
+  const critical = isCrop ? 'Heavy damage risk' : 'Critical freeze expected'
   const single = first.day === coldest.day
 
   return (
     <div className="risk-banner-forecast">
       <div style={{ color: riskConfig[first.riskLevel].color }}>
         {first.riskLevel === 'critical'
-          ? `Critical freeze expected ${first.day}: low of ${Math.round(first.low)}°F` +
-            (first.startsAt && `, frost from around ${first.startsAt}`)
-          : `Frost starts ${first.day}${first.startsAt && ` around ${first.startsAt}`}: ` +
+          ? `${critical} ${first.day}: low of ${Math.round(first.low)}°F` +
+            (first.startsAt && `, ${isCrop ? 'starting' : 'frost from'} around ${first.startsAt}`)
+          : `${starts} starts ${first.day}${first.startsAt && ` around ${first.startsAt}`}: ` +
             `low of ${Math.round(first.low)}°F`}
       </div>
       {!single && (
         <div style={{ color: riskConfig[coldest.riskLevel].color }}>
           {coldest.riskLevel === first.riskLevel
             ? 'Coldest'
-            : 'Critical freeze expected'}{' '}
+            : critical}{' '}
           {coldest.day}: low of {Math.round(coldest.low)}°F
         </div>
       )}
@@ -74,16 +84,20 @@ export function RiskBanner({ data, error }: Props) {
 
   const cfg = riskConfig[data.riskLevel]
   const Icon = cfg.Icon
+  const text = data.cropLabel ? cropText[data.riskLevel] : cfg
 
   return (
     <div className="risk-banner" style={{ background: cfg.bg, borderColor: `${cfg.color}33` }}>
       <Icon size={28} color={cfg.color} />
       <div style={{ textAlign: 'left' }}>
         <div className="risk-banner-label" style={{ color: cfg.color }}>
-          {cfg.label}
+          {text.label}
+          {data.cropLabel && `: ${data.cropLabel}`}
         </div>
-        <div className="risk-banner-message">{cfg.message}</div>
-        {data.forecastRisk && <ForecastWarning {...data.forecastRisk} />}
+        <div className="risk-banner-message">{text.message}</div>
+        {data.forecastRisk && (
+          <ForecastWarning {...data.forecastRisk} isCrop={data.cropLabel !== ''} />
+        )}
       </div>
       <div className="risk-banner-stats">
         <div>

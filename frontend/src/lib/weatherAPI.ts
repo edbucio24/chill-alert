@@ -1,4 +1,12 @@
-import type { Station } from '../types'
+import type { Crop, Station } from '../types'
+
+export async function fetchCrops(): Promise<Crop[]> {
+  const res = await fetch('/api/crops')
+  if (!res.ok) {
+    throw new Error(`Crops API error: ${res.status}`)
+  }
+  return res.json()
+}
 
 export async function fetchStations(): Promise<Station[]> {
   const res = await fetch('/api/stations')
@@ -28,6 +36,7 @@ export interface ForecastRisk {
 }
 
 export interface LiveWeather {
+  cropLabel: string
   forecastRisk: ForecastRisk | null
   stationId: string
   currentTemp: number
@@ -41,8 +50,13 @@ export interface LiveWeather {
   forecast: ForecastDay[]
 }
 
-export async function fetchLiveWeather(stationId: string): Promise<LiveWeather> {
-  const res = await fetch(`/api/stations/${stationId}/weather`)
+export async function fetchLiveWeather(
+  stationId: string,
+  cropId: string,
+  stageId: string,
+): Promise<LiveWeather> {
+  const query = cropId ? `?${new URLSearchParams({ crop: cropId, stage: stageId })}` : ''
+  const res = await fetch(`/api/stations/${stationId}/weather${query}`)
   if (!res.ok) {
     throw new Error(`Weather API Error: ${res.status}`)
   }
