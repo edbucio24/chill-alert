@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useStationData } from "../lib/useStationData";
 import{
     AreaChart,
     Area,
@@ -34,26 +34,7 @@ function formatTime(iso:string){
 }
 
 export function TempChart({ stationId, measurement }: Props) {
-  const [hourly, setHourly] = useState<HourlyPoint[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setHourly(null)
-    setError(null)
-
-    fetchHourlyData(stationId)
-      .then((result) => {
-        if (!cancelled) setHourly(result)
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e.message)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [stationId])
+  const { data: hourly, error } = useStationData(stationId, fetchHourlyData)
 
   if (error) return <div className="chart-panel">Couldn't load chart data: {error}</div>
   if (!hourly) return <div className="chart-panel">Loading chart…</div>

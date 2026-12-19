@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react"
 import { Cloud, CloudSun, Sun, Droplet, Wind, ChevronDown } from 'lucide-react'
-import { fetchLiveWeather } from "../lib/weatherAPI"
+import "./WeatherCard.css"
 import type { LiveWeather } from "../lib/weatherAPI"
 
 interface Props {
   stationName: string
-  stationId: string
+  data: LiveWeather | null
+  error: string | null
 }
 
 function ConditionIcon({ condition, size = 20 }: { condition: string; size?: number }) {
@@ -15,28 +15,7 @@ function ConditionIcon({ condition, size = 20 }: { condition: string; size?: num
   return <Cloud size={size} />
 }
 
-export function WeatherCard({ stationName, stationId }: Props) {
-  const [data, setData] = useState<LiveWeather | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setData(null)
-    setError(null)
-
-    fetchLiveWeather(stationId)
-      .then((result) => {
-        if (!cancelled) setData(result)
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e.message)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [stationId])
-
+export function WeatherCard({ stationName, data, error }: Props) {
   if (error) {
     return <div className="weather-card">Couldn't load weather: {error}</div>
   }

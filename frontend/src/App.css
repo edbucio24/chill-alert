@@ -1,0 +1,56 @@
+.app {
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.app .risk-banner,
+.app .chart-panel {
+  box-sizing: border-box;
+}
+
+.app-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.app-select {
+  padding: 10px 14px;
+  font-size: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-h);
+}
+
+.app-panels {
+  width: 100%;
+  margin-top: 24px;
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.app-panels .weather-card {
+  flex-shrink: 0;
+}
+
+.app-panels .chart-panel {
+  min-width: 0;
+}
+
+@media (max-width: 800px) {
+  .app {
+    padding: 24px 16px;
+  }
+
+  .app-panels {
+    flex-direction: column;
+    align-items: center;
+  }
+}

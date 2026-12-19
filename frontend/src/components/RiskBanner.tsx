@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react'
 import { AlertTriangle, AlertCircle, XCircle, CheckCircle } from 'lucide-react'
-import { fetchLiveWeather } from '../lib/weatherAPI'
 import type { LiveWeather } from '../lib/weatherAPI'
 import './RiskBanner.css'
 
 interface Props {
-  stationId: string
+  data: LiveWeather | null
+  error: string | null
 }
 
 const riskConfig: Record<LiveWeather['riskLevel'], { label: string; color: string; bg: string; Icon: typeof CheckCircle; message: string }> = {
@@ -39,29 +38,14 @@ const riskConfig: Record<LiveWeather['riskLevel'], { label: string; color: strin
   },
 }
 
-export function RiskBanner({ stationId }: Props) {
-  const [data, setData] = useState<LiveWeather | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setData(null)
-    setError(null)
-
-    fetchLiveWeather(stationId)
-      .then((result) => {
-        if (!cancelled) setData(result)
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e.message)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [stationId])
-
-  if (error) return null
+export function RiskBanner({ data, error }: Props) {
+  if (error) {
+    return (
+      <div className="risk-banner" role="alert">
+        Couldn't check frost risk: {error}
+      </div>
+    )
+  }
   if (!data) return <div className="risk-banner">Checking frost risk…</div>
 
   const cfg = riskConfig[data.riskLevel]

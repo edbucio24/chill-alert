@@ -2,44 +2,30 @@ import { useState } from 'react'
 import { stations } from './mockData'
 import { measurementOptions } from './types'
 import type { Measurement } from './types'
+import { fetchLiveWeather } from './lib/weatherAPI'
+import { useStationData } from './lib/useStationData'
 import { WeatherCard } from './components/WeatherCard'
-import './components/WeatherCard.css'
 import { TempChart } from './components/TempChart'
 import { RiskBanner } from './components/RiskBanner'
+import './App.css'
 
 function App() {
-  const [selectedId, setSelectedId] = useState(stations[0].id)
+  const [station, setStation] = useState(stations[0])
   const [measurement, setMeasurement] = useState<Measurement>('Temperature')
-
-  const selected = stations.find((s) => s.id === selectedId)
-  console.log('selected station:', selected)
-
-  const selectStyle = {
-    padding: '10px 14px',
-    fontSize: '16px',
-    borderRadius: '8px',
-    border: '1px solid var(--border)',
-    background: '#fff',
-    color: 'var(--text-h)',
-  }
+  const weather = useStationData(station.id, fetchLiveWeather)
 
   return (
-    <div
-      style={{
-        padding: '40px',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        textAlign: 'center',
-      }}
-    >
+    <div className="app">
       <h1>Chill Alert</h1>
 
-      <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+      <div className="app-controls">
         <select
-          value={selectedId}
-          onChange={(e) => setSelectedId(e.target.value)}
-          style={selectStyle}
+          className="app-select"
+          aria-label="Station"
+          value={station.id}
+          onChange={(e) =>
+            setStation(stations.find((s) => s.id === e.target.value) ?? stations[0])
+          }
         >
           {stations.map((s) => (
             <option key={s.id} value={s.id}>
@@ -49,9 +35,10 @@ function App() {
         </select>
 
         <select
+          className="app-select"
+          aria-label="Measurement"
           value={measurement}
           onChange={(e) => setMeasurement(e.target.value as Measurement)}
-          style={selectStyle}
         >
           {measurementOptions.map((m) => (
             <option key={m.value} value={m.value}>
@@ -60,26 +47,12 @@ function App() {
           ))}
         </select>
       </div>
-      {selected && (
-        <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center' }}>
-          <RiskBanner stationId={selectedId} />
-        </div>
-      )}
 
+      <RiskBanner data={weather.data} error={weather.error} />
 
-      <div style={{ marginTop: '32px', display: 'flex', justifyContent: 'center' }}>
-        {selected && (
-          <>
-          <WeatherCard
-            stationName={selected.name}
-            stationId={selectedId}
-          />
-          <TempChart
-            stationId={selected.id}
-            measurement={measurement}
-          />
-          </>
-        )}
+      <div className="app-panels">
+        <WeatherCard stationName={station.name} data={weather.data} error={weather.error} />
+        <TempChart stationId={station.id} measurement={measurement} />
       </div>
     </div>
   )
