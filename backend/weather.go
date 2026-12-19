@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -11,8 +12,16 @@ var httpClient = &http.Client{
 	Timeout: 10 * time.Second,
 }
 
+// hourlyTemps holds hourly forecast temperatures. Times are local, like "2026-12-19T19:00".
+type hourlyTemps struct {
+	Time          []string   `json:"time"`
+	Temperature2m []*float64 `json:"temperature_2m"`
+}
+
 type openMeteoResponse struct {
+	Hourly  hourlyTemps `json:"hourly"`
 	Current struct {
+		Time          string   `json:"time"`
 		Temperature2m *float64 `json:"temperature_2m"`
 		Precipitation float64  `json:"precipitation"`
 		WindSpeed10m  float64  `json:"wind_speed_10m"`
@@ -27,14 +36,16 @@ type openMeteoResponse struct {
 }
 
 type ForecastDay struct {
-	Day       string  `json:"day"`
-	Condition string  `json:"condition"`
-	Low       float64 `json:"low"`
-	High      float64 `json:"high"`
+	FrostStart string  `json:"-"`
+	Day        string  `json:"day"`
+	Condition  string  `json:"condition"`
+	Low        float64 `json:"low"`
+	High       float64 `json:"high"`
 }
 
 // FrostDay is a forecast day whose low reaches the frost threshold.
 type FrostDay struct {
+	StartsAt  string  `json:"startsAt"` // like "7 PM", or empty if unknown
 	Day       string  `json:"day"`
 	Low       float64 `json:"low"`
 	RiskLevel string  `json:"riskLevel"`
@@ -97,6 +108,36 @@ func riskLevel(currentTemp float64) string {
 	}
 }
 
+// outlook returns the low for one date and the hour its frost begins, using only
+// hours later than after. frostStart is empty if there is no frost, or if it
+// carries on from the hour before.
+func (h hourlyTemps) outlook(date, after string) (low float64, frostStart string, ok bool) {
+	wasFrost, found := false, false
+	for i, hour := range h.Time {
+		if i >= len(h.Temperature2m) || h.Temperature2m[i] == nil {
+			wasFrost = false
+			continue
+		}
+		temp := *h.Temperature2m[i]
+		isFrost := temp <= frostThresholdF
+
+		if strings.HasPrefix(hour, date) && hour > after {
+			if !ok || temp < low {
+				low = temp
+			}
+			ok = true
+			if isFrost && !found {
+				found = true
+				if t, err := time.Parse("2006-01-02T15:04", hour); err == nil && !wasFrost {
+					frostStart = t.Format("3 PM")
+				}
+			}
+		}
+		wasFrost = isFrost
+	}
+	return low, frostStart, ok
+}
+
 // forecastRisk returns nil when no forecast low reaches the frost threshold.
 func forecastRisk(forecast []ForecastDay) *ForecastRisk {
 	var risk *ForecastRisk
@@ -104,7 +145,7 @@ func forecastRisk(forecast []ForecastDay) *ForecastRisk {
 		if day.Low > frostThresholdF {
 			continue
 		}
-		frost := FrostDay{Day: day.Day, Low: day.Low, RiskLevel: riskLevel(day.Low)}
+		frost := FrostDay{StartsAt: day.FrostStart, Day: day.Day, Low: day.Low, RiskLevel: riskLevel(day.Low)}
 		if risk == nil {
 			risk = &ForecastRisk{First: frost, Coldest: frost}
 		} else if frost.Low < risk.Coldest.Low {
@@ -135,7 +176,7 @@ func getOpenMeteo(station *Station, params string, out any) error {
 
 func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 	var raw openMeteoResponse
-	if err := getOpenMeteo(station, "current=temperature_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=4", &raw); err != nil {
+	if err := getOpenMeteo(station, "current=temperature_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&hourly=temperature_2m&forecast_days=4", &raw); err != nil {
 		return nil, err
 	}
 
@@ -161,16 +202,26 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 		if t, err := parseISODate(dateStr); err == nil {
 			label = weekdayNames[int(t.Weekday())]
 		}
+		_, frostStart, _ := raw.Hourly.outlook(dateStr, "")
 		forecast = append(forecast, ForecastDay{
-			Day:       label,
-			Condition: codeToCondition(raw.Daily.WeatherCode[i]),
-			Low:       raw.Daily.Temperature2mMin[i],
-			High:      raw.Daily.Temperature2mMax[i],
+			FrostStart: frostStart,
+			Day:        label,
+			Condition:  codeToCondition(raw.Daily.WeatherCode[i]),
+			Low:        raw.Daily.Temperature2mMin[i],
+			High:       raw.Daily.Temperature2mMax[i],
 		})
 	}
 
+	// Include the rest of today, so frost later tonight isn't missed.
+	// If it's already freezing, the current risk level covers it.
+	upcoming := forecast
+	if low, frostStart, ok := raw.Hourly.outlook(raw.Daily.Time[0], raw.Current.Time); ok && currentTemp > frostThresholdF {
+		today := ForecastDay{Day: "today", Low: low, FrostStart: frostStart}
+		upcoming = append([]ForecastDay{today}, forecast...)
+	}
+
 	return &WeatherResponse{
-		ForecastRisk: forecastRisk(forecast),
+		ForecastRisk: forecastRisk(upcoming),
 		StationID:    station.ID,
 		CurrentTemp:  currentTemp,
 		Condition:    codeToCondition(raw.Current.WeatherCode),

@@ -39,20 +39,22 @@ const riskConfig: Record<LiveWeather['riskLevel'], { label: string; color: strin
 }
 
 function ForecastWarning({ first, coldest }: ForecastRisk) {
-  const label = (level: string) => (level === 'critical' ? 'Critical freeze' : 'Frost')
   const single = first.day === coldest.day
 
   return (
     <div className="risk-banner-forecast">
       <div style={{ color: riskConfig[first.riskLevel].color }}>
-        {label(first.riskLevel)} {single ? 'expected' : 'starts'} {first.day}: low of{' '}
-        {Math.round(first.low)}°F
+        {first.riskLevel === 'critical'
+          ? `Critical freeze expected ${first.day}: low of ${Math.round(first.low)}°F` +
+            (first.startsAt && `, frost from around ${first.startsAt}`)
+          : `Frost starts ${first.day}${first.startsAt && ` around ${first.startsAt}`}: ` +
+            `low of ${Math.round(first.low)}°F`}
       </div>
       {!single && (
         <div style={{ color: riskConfig[coldest.riskLevel].color }}>
           {coldest.riskLevel === first.riskLevel
             ? 'Coldest'
-            : `${label(coldest.riskLevel)} expected`}{' '}
+            : 'Critical freeze expected'}{' '}
           {coldest.day}: low of {Math.round(coldest.low)}°F
         </div>
       )}

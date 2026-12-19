@@ -134,3 +134,37 @@ func TestForecastRisk(t *testing.T) {
 		t.Errorf("a low of exactly 32 should be a warning, got %+v", got)
 	}
 }
+
+func TestHourlyOutlook(t *testing.T) {
+	temp := func(v float64) *float64 { return &v }
+	h := hourlyTemps{
+		Time: []string{
+			"2026-12-18T16:00", "2026-12-18T22:00", "2026-12-18T23:00",
+			"2026-12-19T00:00", "2026-12-19T12:00", "2026-12-19T19:00",
+			"2026-12-20T18:00", "2026-12-20T19:00", "2026-12-20T20:00",
+		},
+		Temperature2m: []*float64{
+			temp(30), temp(36), temp(31),
+			temp(29), temp(40), temp(28),
+			nil, temp(32), temp(27),
+		},
+	}
+
+	tests := []struct {
+		name, date, after string
+		low               float64
+		start             string
+		ok                bool
+	}{
+		{"ignores hours already past", "2026-12-18", "2026-12-18T17:15", 31, "11 PM", true},
+		{"frost carried over from the night before has no start", "2026-12-19", "", 28, "", true},
+		{"a missing hour is not treated as 0 degrees", "2026-12-20", "", 27, "7 PM", true},
+		{"no data for the date", "2026-12-25", "", 0, "", false},
+	}
+	for _, tc := range tests {
+		low, start, ok := h.outlook(tc.date, tc.after)
+		if low != tc.low || start != tc.start || ok != tc.ok {
+			t.Errorf("%s: got %v, %q, %v", tc.name, low, start, ok)
+		}
+	}
+}

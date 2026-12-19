@@ -16,6 +16,7 @@ export interface ForecastDay {
 }
 
 export interface FrostDay {
+  startsAt: string
   day: string
   low: number
   riskLevel: 'warning' | 'critical'
