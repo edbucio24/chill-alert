@@ -109,7 +109,6 @@ chill-alert/
 │   │   │   └── weatherAPI.ts        # API client — calls the Go backend
 │   │   ├── App.tsx                  # Main app layout, station/measurement state
 │   │   ├── main.tsx                 # React entry point
-│   │   ├── mockData.ts              # Static station metadata (id, name, coords)
 │   │   ├── types.ts                 # Shared TypeScript types
 │   │   └── index.css                # Global styles
 │   ├── index.html
@@ -123,6 +122,7 @@ chill-alert/
 │   ├── weather.go                   # Open-Meteo integration, risk logic
 │   ├── db.go                        # SQLite setup, reading storage/queries
 │   ├── poller.go                    # Background job that logs readings
+│   ├── cache.go                     # Short-lived cache for weather responses
 │   ├── dateutil.go                  # Date parsing helper
 │   ├── go.mod
 │   └── chillalert.db                # SQLite database (created on first run)

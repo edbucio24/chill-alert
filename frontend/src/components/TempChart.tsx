@@ -17,9 +17,8 @@ import "./TempChart.css";
 interface Props {
   stationId: string
   measurement: Measurement
+  threshold?: number
 }
-
-const FROST = 32
 
 const metricConfig: Record<Measurement, {key: keyof HourlyPoint; unit:string;label:string}>={
   Temperature: { key: 'temperature', unit: '°F', label: 'Temperature' },
@@ -33,7 +32,7 @@ function formatTime(iso:string){
     return date.toLocaleDateString([], {hour:'numeric'})
 }
 
-export function TempChart({ stationId, measurement }: Props) {
+export function TempChart({ stationId, measurement, threshold }: Props) {
   const { data: hourly, error } = useStationData(stationId, fetchHourlyData)
 
   if (error) return <div className="chart-panel">Couldn't load chart data: {error}</div>
@@ -59,12 +58,12 @@ export function TempChart({ stationId, measurement }: Props) {
           <CartesianGrid strokeDasharray="3 5" stroke="#e5e4e7" vertical={false} />
           <XAxis dataKey="time" tick={{ fontSize: 11 }} interval="preserveStartEnd" minTickGap={30} />
           <YAxis tick={{ fontSize: 11 }} width={40} tickFormatter={(v) => `${v}`} />
-            <Tooltip formatter={(v) => [`${v}${config.unit}`, config.label]} />          {measurement === 'Temperature' && (
+            <Tooltip formatter={(v) => [`${v}${config.unit}`, config.label]} />          {measurement === 'Temperature' && threshold !== undefined && (
             <ReferenceLine
-              y={FROST}
+              y={threshold}
               stroke="#3b9cd9"
               strokeDasharray="4 4"
-              label={{ value: `Frost line ${FROST}°F`, fontSize: 11, fill: '#3b9cd9', position: 'insideTopRight' }}
+              label={{ value: `Frost line ${threshold}°F`, fontSize: 11, fill: '#3b9cd9', position: 'insideTopRight' }}
             />
           )}
           <Area type="monotone" dataKey="value" stroke="#aa3bff" strokeWidth={2} fill="url(#chartFill)" dot={false} />

@@ -1,3 +1,13 @@
+import type { Station } from '../types'
+
+export async function fetchStations(): Promise<Station[]> {
+  const res = await fetch('/api/stations')
+  if (!res.ok) {
+    throw new Error(`Stations API error: ${res.status}`)
+  }
+  return res.json()
+}
+
 export interface ForecastDay {
   day: string
   condition: string

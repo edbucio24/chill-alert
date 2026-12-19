@@ -37,10 +37,6 @@ func startPollerWithContext(ctx context.Context) {
 	}()
 }
 
-func pollAllStations() {
-	pollAllStationsWithContext(context.Background())
-}
-
 func pollAllStationsWithContext(ctx context.Context) {
 	if !pollMu.TryLock() {
 		log.Println("poller: previous poll cycle still running, skipping tick")

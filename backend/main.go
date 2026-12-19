@@ -1,15 +1,34 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
+const weatherCacheTTL = 2 * time.Minute
+
+// withStation looks up the :id in the URL and returns a 404 if it doesn't exist.
+func withStation(handler func(*gin.Context, *Station)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		station := findStation(c.Param("id"))
+		if station == nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "station not found"})
+			return
+		}
+		handler(c, station)
+	}
+}
+
 func main() {
 	initDB()
 	startPoller()
+
+	getWeather := cached(weatherCacheTTL, fetchWeatherForStation)
+	getHourly := cached(weatherCacheTTL, fetchHourlyForStation)
 
 	router := gin.Default()
 
@@ -21,51 +40,27 @@ func main() {
 		c.JSON(http.StatusOK, stations)
 	})
 
-	router.GET("/api/stations/:id/weather", func(c *gin.Context) {
-		id := c.Param("id")
-		station := findStation(id)
-		if station == nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "station not found"})
-			return
-		}
-
-		weather, err := fetchWeatherForStation(station)
+	router.GET("/api/stations/:id/weather", withStation(func(c *gin.Context, station *Station) {
+		weather, err := getWeather(station)
 		if err != nil {
 			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			return
 		}
-
 		c.JSON(http.StatusOK, weather)
-	})
+	}))
 
-	router.GET("/api/stations/:id/hourly", func(c *gin.Context) {
-		id := c.Param("id")
-		station := findStation(id)
-		if station == nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "station not found"})
-			return
-		}
-
-		hourly, err := fetchHourlyForStation(station)
+	router.GET("/api/stations/:id/hourly", withStation(func(c *gin.Context, station *Station) {
+		hourly, err := getHourly(station)
 		if err != nil {
 			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			return
 		}
-
 		c.JSON(http.StatusOK, hourly)
-	})
+	}))
 
-	router.GET("/api/stations/:id/history", func(c *gin.Context) {
-		id := c.Param("id")
-		station := findStation(id)
-		if station == nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "station not found"})
-			return
-		}
-
-		hoursStr := c.DefaultQuery("hours", "24")
-		hours, err := strconv.Atoi(hoursStr)
-		if err != nil {
+	router.GET("/api/stations/:id/history", withStation(func(c *gin.Context, station *Station) {
+		hours, err := strconv.Atoi(c.DefaultQuery("hours", "24"))
+		if err != nil || hours < 1 {
 			hours = 24
 		}
 
@@ -74,9 +69,10 @@ func main() {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-
 		c.JSON(http.StatusOK, readings)
-	})
+	}))
 
-	router.Run(":8080")
+	if err := router.Run(":8080"); err != nil {
+		log.Fatalf("server stopped: %v", err)
+	}
 }

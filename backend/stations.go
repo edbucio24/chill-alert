@@ -1,10 +1,11 @@
 package main
-type Station struct{
-	ID			string `json:"id"`
-	Name		string `json:"name"`
-	County		string	`json:"county"`
-	Latitude	float64 `json:"latitude"`
-	Longitude	float64`json:"longitude"`
+
+type Station struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	County    string  `json:"county"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
 }
 
 var stations = []Station{
@@ -15,9 +16,9 @@ var stations = []Station{
 	{ID: "wallawalla", Name: "Walla Walla", County: "Walla Walla", Latitude: 46.0646, Longitude: -118.3430},
 }
 
-func findStation(id string)*Station {
-	for _, s := range stations{
-		if s.ID == id{
+func findStation(id string) *Station {
+	for _, s := range stations {
+		if s.ID == id {
 			return &s
 		}
 	}

@@ -104,24 +104,28 @@ func forecastRisk(forecast []ForecastDay) *ForecastRisk {
 	return coldest
 }
 
-func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
+// getOpenMeteo requests a forecast for the station and decodes the JSON into out.
+func getOpenMeteo(station *Station, params string, out any) error {
 	url := fmt.Sprintf(
-		"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&current=temperature_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=4",
-		station.Latitude, station.Longitude,
+		"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&%s",
+		station.Latitude, station.Longitude, params,
 	)
 
 	resp, err := httpClient.Get(url)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("open-meteo returned status %d", resp.StatusCode)
+		return fmt.Errorf("open-meteo returned status %d", resp.StatusCode)
 	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
 
+func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 	var raw openMeteoResponse
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+	if err := getOpenMeteo(station, "current=temperature_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=4", &raw); err != nil {
 		return nil, err
 	}
 
@@ -138,20 +142,14 @@ func fetchWeatherForStation(station *Station) (*WeatherResponse, error) {
 		return nil, fmt.Errorf("open-meteo response has incomplete daily data")
 	}
 
-	dayNames := map[string]string{}
 	weekdayNames := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
 
 	var forecast []ForecastDay
 	for i := 1; i < len(raw.Daily.Time) && i <= 3; i++ {
 		dateStr := raw.Daily.Time[i]
-		label, ok := dayNames[dateStr]
-		if !ok {
-			t, parseErr := parseISODate(dateStr)
-			if parseErr == nil {
-				label = weekdayNames[int(t.Weekday())]
-			} else {
-				label = dateStr
-			}
+		label := dateStr
+		if t, err := parseISODate(dateStr); err == nil {
+			label = weekdayNames[int(t.Weekday())]
 		}
 		forecast = append(forecast, ForecastDay{
 			Day:       label,
@@ -195,23 +193,8 @@ type HourlyPoint struct {
 }
 
 func fetchHourlyForStation(station *Station) ([]HourlyPoint, error) {
-	url := fmt.Sprintf(
-		"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&hourly=temperature_2m,dew_point_2m,wind_speed_10m,precipitation&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&past_hours=24&forecast_hours=24",
-		station.Latitude, station.Longitude,
-	)
-
-	resp, err := httpClient.Get(url)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("open-meteo returned status %d", resp.StatusCode)
-	}
-
 	var raw openMeteoHourlyResponse
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+	if err := getOpenMeteo(station, "hourly=temperature_2m,dew_point_2m,wind_speed_10m,precipitation&past_hours=24&forecast_hours=24", &raw); err != nil {
 		return nil, err
 	}
 
