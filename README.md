@@ -2,6 +2,9 @@
 
 A full-stack frost-warning dashboard for Washington State growers. It shows current conditions, when frost is expected, and whether it will be cold enough to damage a specific crop at its current growth stage.
 
+<img width="1153" height="856" alt="image" src="https://github.com/user-attachments/assets/bb6be4b1-9ab9-4ca6-aed6-477ad65cd9ee" />
+
+
 **Live demo:** https://chill-alert.onrender.com (on a free plan, so the first load can take about a minute)
 
 **Built with:** Go, Gin, SQLite, React, TypeScript, Vite, Recharts, Docker, GitHub Actions, Render
